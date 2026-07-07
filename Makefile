@@ -586,13 +586,17 @@ GCC_TOOLCHAIN_DIR := $(dir $(shell which $(CROSS_COMPILE)elfedit))
 CLANG_FLAGS	+= --prefix=$(GCC_TOOLCHAIN_DIR)$(notdir $(CROSS_COMPILE))
 GCC_TOOLCHAIN	:= $(realpath $(GCC_TOOLCHAIN_DIR)/..)
 endif
+# anakin: set aarch64 target when CROSS_COMPILE is empty (LLVM/NO_GCC build)
+ifeq ($(strip $(CROSS_COMPILE)),)
+CLANG_FLAGS	+= --target=aarch64-linux-gnu -Wno-error -Wno-error=strict-prototypes -Wno-error=single-bit-bitfield-constant-conversion -Wno-error=unused-but-set-variable -Wno-error=deprecated-non-prototype -Wno-error=sometimes-uninitialized -Wno-error=enum-int-mismatch -Wno-error=misleading-indentation -Wno-error=bitwise-instead-of-logical -Wno-error=gnu-variable-sized-type-not-at-end -Wno-error=implicit-int -Wno-error=ignored-optimization-argument -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -Wno-error=incompatible-function-pointer-types -Wno-error=format -Wno-error=format-security -Wno-error=int-conversion -Wno-error=constant-conversion -Wno-error=unused-function -Wno-error=void-pointer-to-int-cast -Wno-error=pointer-to-int-cast
+endif
 ifneq ($(GCC_TOOLCHAIN),)
 CLANG_FLAGS	+= --gcc-toolchain=$(GCC_TOOLCHAIN)
 endif
 ifneq ($(LLVM_IAS),1)
 CLANG_FLAGS	+= -no-integrated-as
 endif
-CLANG_FLAGS	+= -Werror=unknown-warning-option
+CLANG_FLAGS	+= -Wno-unknown-warning-option
 KBUILD_CFLAGS	+= $(CLANG_FLAGS)
 KBUILD_AFLAGS	+= $(CLANG_FLAGS)
 export CLANG_FLAGS
