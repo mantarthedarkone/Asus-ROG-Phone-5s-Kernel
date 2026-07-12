@@ -44,6 +44,13 @@ static void kgsl_qdss_gfx_register_probe(struct kgsl_device *device)
 		dev_warn(device->dev, "qdss_gfx ioremap failed\n");
 }
 
+/*
+ * Kirisakura disables GPU snapshot (kgsl_device.h #if 0), including
+ * set_isdb_breakpoint. Keep a local stub so CONFIG_DEBUG_FS still builds
+ * under QGKI without resurrecting the full snapshot path.
+ */
+static bool kgsl_isdb_breakpoint_stub;
+
 static int _isdb_set(void *data, u64 val)
 {
 	struct kgsl_device *device = data;
@@ -51,15 +58,13 @@ static int _isdb_set(void *data, u64 val)
 	if (device->qdss_gfx_virt == NULL)
 		kgsl_qdss_gfx_register_probe(device);
 
-	device->set_isdb_breakpoint = val ? true : false;
+	kgsl_isdb_breakpoint_stub = val ? true : false;
 	return 0;
 }
 
 static int _isdb_get(void *data, u64 *val)
 {
-	struct kgsl_device *device = data;
-
-	*val = device->set_isdb_breakpoint ? 1 : 0;
+	*val = kgsl_isdb_breakpoint_stub ? 1 : 0;
 	return 0;
 }
 

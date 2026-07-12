@@ -1,5 +1,5 @@
 CONFIG_UAPI_HEADER_TEST=y
-CONFIG_LOCALVERSION="-Kirisakura_ANAKIN_T_1.0.0"
+CONFIG_LOCALVERSION="-IAmTheDarkOne"
 CONFIG_PRINT_SUSPEND_EPOCH_QGKI=y
 CONFIG_NO_HZ=y
 CONFIG_HIGH_RES_TIMERS=y
@@ -441,8 +441,11 @@ CONFIG_INPUT_QPNP_POWER_ON=y
 CONFIG_INPUT_QCOM_HV_HAPTICS=y
 CONFIG_INPUT_UINPUT=y
 CONFIG_INPUT_SX932X=y
-# CONFIG_GOODIX_FINGERPRINT is not set
-CONFIG_GOODIX_FINGERPRINT_2ND=y
+# Primary Goodix as MODULE (stock default m) — load late after DRM/panel.
+# Built-in (=y) probes ~1.9s before panel and has caused spontaneous reboots.
+# Do NOT enable GOODIX_FINGERPRINT_2ND (wrong product path for this WW unit).
+CONFIG_GOODIX_FINGERPRINT=m
+# CONFIG_GOODIX_FINGERPRINT_2ND is not set
 # CONFIG_VT is not set
 # CONFIG_LEGACY_PTYS is not set
 # CONFIG_DEVMEM is not set

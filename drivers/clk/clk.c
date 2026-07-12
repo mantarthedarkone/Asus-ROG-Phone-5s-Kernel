@@ -3482,18 +3482,24 @@ static void clock_debug_print_enabled_clocks(struct seq_file *s)
 
 	clock_debug_output(s, 0, "Enabled clocks:\n");
 
-	hlist_for_each_entry(core, &clk_debug_list, debug_node)
-
+	/*
+	 * ASUS_POWER_DEBUG replaces the per-clock print with a count, then
+	 * dumps details only when over CLK_COUNT. Without that option, restore
+	 * the normal QCOM path so clock_debug_print_clock is not unused
+	 * (-Werror=unused-function under DEBUG_FS/QGKI).
+	 */
+	hlist_for_each_entry(core, &clk_debug_list, debug_node) {
 #ifdef CONFIG_ASUS_POWER_DEBUG
-    //[PM_debug +++]
-    //clock debug
-		//cnt += clock_debug_print_clock(core, s);
-        cnt += clock_debug_get_clock_count(core, s);
-    if (cnt > CLK_COUNT) {
+		cnt += clock_debug_get_clock_count(core, s);
+#else
+		cnt += clock_debug_print_clock(core, s);
+#endif
+	}
+#ifdef CONFIG_ASUS_POWER_DEBUG
+	if (cnt > CLK_COUNT) {
 		hlist_for_each_entry(core, &clk_debug_list, debug_node)
 			clock_debug_print_clock(core, s);
 	}
-    //[PM_debug ---]
 #endif
 
 	if (cnt)

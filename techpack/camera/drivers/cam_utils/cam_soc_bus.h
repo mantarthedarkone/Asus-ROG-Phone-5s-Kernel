@@ -53,8 +53,8 @@ struct cam_soc_bus_client {
 };
 
 
-#if IS_REACHABLE(CONFIG_QCOM_BUS_SCALING) || \
-	IS_REACHABLE(CONFIG_INTERCONNECT_QCOM)
+#if IS_ENABLED(CONFIG_QCOM_BUS_SCALING) || \
+	IS_ENABLED(CONFIG_INTERCONNECT_QCOM)
 
 int cam_soc_bus_client_update_request(void *client, unsigned int idx);
 

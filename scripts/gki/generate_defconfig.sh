@@ -108,7 +108,7 @@ echo "[Build] config.sh ASUS_BUILD_PROJECT=$ASUS_BUILD_PROJECT" >> generate_defc
 echo "[Build] config.sh TARGET_BUILD_VARIANT=$TARGET_BUILD_VARIANT" >> generate_defconfig.txt
 ASUS_CONFIGS_DIR="${KERN_SRC}/arch/${ARCH}/configs/vendor/"
 echo "[Build] config.sh ASUS_CONFIGS_DIR=$ASUS_CONFIGS_DIR" >> generate_defconfig.txt
-if [ "$ASUS_BUILD_PROJECT" == "ZS673KS" ] || [ "$ASUS_BUILD_PROJECT" == "PICASSO" ]; then
+if [ "$ASUS_BUILD_PROJECT" == "ZS673KS" ] || [ "$ASUS_BUILD_PROJECT" == "PICASSO" ] || [ "$ASUS_BUILD_PROJECT" == "SAKE" ]; then
 	if [ "$TARGET_BUILD_VARIANT" == "userdebug" ]; then
 		ASUS_DEFCINFIG=$ASUS_BUILD_PROJECT"_defconfig"
 		echo "[Build] userdebug : ASUS_DEFCINFIG=$ASUS_DEFCINFIG" >> generate_defconfig.txt

@@ -1,182 +1,107 @@
-# How do I submit patches to Android Common Kernels
+# IAmTheDarkOne — Asus ROG Phone 5 / 5s kernel
 
-1. BEST: Make all of your changes to upstream Linux. If appropriate, backport to the stable releases.
-   These patches will be merged automatically in the corresponding common kernels. If the patch is already
-   in upstream Linux, post a backport of the patch that conforms to the patch requirements below.
+Kernel source for the **ASUS ROG Phone 5 / 5s** (codename **anakin**, SM8350 / lahaina).
 
-2. LESS GOOD: Develop your patches out-of-tree (from an upstream Linux point-of-view). Unless these are
-   fixing an Android-specific bug, these are very unlikely to be accepted unless they have been
-   coordinated with kernel-team@android.com. If you want to proceed, post a patch that conforms to the
-   patch requirements below.
+**Brand:** `CONFIG_LOCALVERSION=-IAmTheDarkOne` (uname shows `…-IAmTheDarkOne…`).
 
-# Common Kernel patch requirements
+This tree is a fork of [ViP3R-KERNELs/kernel_asus_ANAKIN_ROG5](https://github.com/ViP3R-KERNELs/kernel_asus_ANAKIN_ROG5) (Kirisakura-based, Linux 5.4). The stock Android Common Kernel patch-submission notes and unrelated third-party driver docs that shipped in the upstream README have been removed — they do not apply here.
 
-- All patches must conform to the Linux kernel coding standards and pass `script/checkpatch.pl`
-- Patches shall not break gki_defconfig or allmodconfig builds for arm, arm64, x86, x86_64 architectures
-(see  https://source.android.com/setup/build/building-kernels)
-- If the patch is not merged from an upstream branch, the subject must be tagged with the type of patch:
-`UPSTREAM:`, `BACKPORT:`, `FROMGIT:`, `FROMLIST:`, or `ANDROID:`.
-- All patches must have a `Change-Id:` tag (see https://gerrit-review.googlesource.com/Documentation/user-changeid.html)
-- If an Android bug has been assigned, there must be a `Bug:` tag.
-- All patches must have a `Signed-off-by:` tag by the author and the submitter
+## Project goals
 
-Additional requirements are listed below based on patch type
+This kernel is part of a broader effort to bring **modern Android** to the **ROG Phone 5s** — ASUS stopped at Android 13, and we want a current, maintained OS on this hardware.
 
-## Requirements for backports from mainline Linux: `UPSTREAM:`, `BACKPORT:`
+The target stack:
 
-- If the patch is a cherry-pick from Linux mainline with no changes at all
-    - tag the patch subject with `UPSTREAM:`.
-    - add upstream commit information with a `(cherry-picked from ...)` line
-    - Example:
-        - if the upstream commit message is
-```
-        important patch from upstream
+| Layer | Goal |
+|-------|------|
+| **ROM** | LineageOS 24 (Android 17) as the daily-driver base |
+| **Root** | Magisk (or equivalent) for system-level access and module support |
+| **NetHunter** | Kali NetHunter on top — USB Wi-Fi monitor/injection, chroot tooling, pentest workflow |
 
-        This is the detailed description of the important patch
+The kernel has to satisfy all three at once: boot a modern GKI-style Lineage build, expose what Magisk needs, and keep the NetHunter extras (injection drivers, USB-C dock passthrough) that make the 5s usable as a portable lab device. Config choices like `anakin_nethunter_defconfig` and the 5S fingerprint driver work reflect that — not a stock-only or NetHunter-only tree.
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-```
-        - then Joe Smith would upload the patch for the common kernel as
-```
-        UPSTREAM: important patch from upstream
+Related repos: [Asus-ROG-Phone-5s-DeviceTree](https://github.com/mantarthedarkone/Asus-ROG-Phone-5s-DeviceTree) (Lineage device tree), vendor blobs (private, extracted from stock firmware).
 
-        This is the detailed description of the important patch
+## Repositories
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
+| Remote | URL | Role |
+|--------|-----|------|
+| **origin** | https://github.com/mantarthedarkone/Asus-ROG-Phone-5s-Kernel | This fork |
+| **upstream** | https://github.com/ViP3R-KERNELs/kernel_asus_ANAKIN_ROG5 | Kirisakura / ViP3R base |
 
-        Bug: 135791357
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        (cherry-picked from c31e73121f4c1ec41143423ac6ce3ce6dafdcec1)
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
+## Branches
 
-- If the patch requires any changes from the upstream version, tag the patch with `BACKPORT:`
-instead of `UPSTREAM:`.
-    - use the same tags as `UPSTREAM:`
-    - add comments about the changes under the `(cherry-picked from ...)` line
-    - Example:
-```
-        BACKPORT: important patch from upstream
+| Branch | Purpose |
+|--------|---------|
+| `lineage-24.0` | LineageOS 24 device-tree integration (`repo sync` default) |
+| `master_release_t_1` | Tracks upstream ViP3R release branch |
 
-        This is the detailed description of the important patch
+## What changed in this fork
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
+Our work sits on top of the ViP3R tree in commit `208ccfc99` (*anakin: 5S fingerprint + NetHunter/dock defconfig*):
 
-        Bug: 135791357
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        (cherry-picked from c31e73121f4c1ec41143423ac6ce3ce6dafdcec1)
-        [ Resolved minor conflict in drivers/foo/bar.c ]
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
+- **`drivers/input/fingerprint2nd/Kconfig`** — re-gated `GOODIX_FINGERPRINT_2ND` onto `MACH_ASUS_ZS673KS` so the **5S (SAKE) Goodix UDFPS** driver builds on the working ROG5 board without enabling `MACH_ASUS_SAKE` (which collides on `g_ASUS_prjID` in `init/main.c`).
+- **`arch/arm64/configs/anakin_nethunter_defconfig`** — daily-driver / NetHunter config with:
+  - `CONFIG_GOODIX_FINGERPRINT=m` (primary module) — stock default; late-load after DRM
+    via Magisk module `anakin_gf_spi` (built-in `=y` probed too early → reboots / no panel)
+  - `# CONFIG_GOODIX_FINGERPRINT_2ND is not set` (SAKE product path; wrong for this WW unit)
+  - `# CONFIG_COMPAT_VDSO is not set` (avoids needing `arm-linux-gnueabi`; `CONFIG_COMPAT=y` still fine)
+  - USB Wi-Fi monitor/injection drivers (`88XXAU`, `RTL8188EU`, `ATH9K_HTC`, etc.)
+  - USB-C dock support (AX88179, CDC Ethernet/NCM, UAS, USB audio, DP altmode)
 
-## Requirements for other backports: `FROMGIT:`, `FROMLIST:`,
+> **5S fingerprint note (corrected from stock extract):** WW factory ships the
+> **primary** `gf_spi` driver (`CONFIG_GOODIX_FINGERPRINT`), with regulator
+> power + DRM panel callbacks — not `GOODIX_FINGERPRINT_2ND`. Only one of the
+> two can be built-in (shared symbols).
 
-- If the patch has been merged into an upstream maintainer tree, but has not yet
-been merged into Linux mainline
-    - tag the patch subject with `FROMGIT:`
-    - add info on where the patch came from as `(cherry picked from commit <sha1> <repo> <branch>)`. This
-must be a stable maintainer branch (not rebased, so don't use `linux-next` for example).
-    - if changes were required, use `BACKPORT: FROMGIT:`
-    - Example:
-        - if the commit message in the maintainer tree is
-```
-        important patch from upstream
+## Building
 
-        This is the detailed description of the important patch
+Requires a Clang/LLVM toolchain and standard arm64 cross tools. From the repo root:
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-```
-        - then Joe Smith would upload the patch for the common kernel as
-```
-        FROMGIT: important patch from upstream
+```bash
+export PATH=/path/to/clang/bin:$PATH
+export ARCH=arm64 SUBARCH=arm64
 
-        This is the detailed description of the important patch
+make O=out ARCH=arm64 \
+  CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm \
+  OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip \
+  READELF=llvm-readelf HOSTCC=clang HOSTCXX=clang++ \
+  CROSS_COMPILE=aarch64-linux-gnu- \
+  CROSS_COMPILE_COMPAT=arm-none-eabi- \
+  anakin_nethunter_defconfig
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-
-        Bug: 135791357
-        (cherry picked from commit 878a2fd9de10b03d11d2f622250285c7e63deace
-         https://git.kernel.org/pub/scm/linux/kernel/git/foo/bar.git test-branch)
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
+make O=out -j$(nproc)
 ```
 
+Boot image output: `out/arch/arm64/boot/Image`. Wrap with your device DTB / `vendor_boot` flow as usual.
 
-- If the patch has been submitted to LKML, but not accepted into any maintainer tree
-    - tag the patch subject with `FROMLIST:`
-    - add a `Link:` tag with a link to the submittal on lore.kernel.org
-    - if changes were required, use `BACKPORT: FROMLIST:`
-    - Example:
-```
-        FROMLIST: important patch from upstream
+A convenience wrapper lives at `../build_kernel.sh` in the parent project.
 
-        This is the detailed description of the important patch
+## LineageOS integration
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
+In a Lineage checkout, this repo is pulled as `kernel/asus/sm8350` via the anakin local manifest:
 
-        Bug: 135791357
-        Link: https://lore.kernel.org/lkml/20190619171517.GA17557@someone.com/
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
+```xml
+<project name="mantarthedarkone/Asus-ROG-Phone-5s-Kernel"
+         path="kernel/asus/sm8350"
+         remote="github"
+         revision="lineage-24.0" />
 ```
 
-## Requirements for Android-specific patches: `ANDROID:`
+For local iteration without pushing, symlink this tree into the Lineage checkout (see `overlay-anakin.sh` in the parent project).
 
-- If the patch is fixing a bug to Android-specific code
-    - tag the patch subject with `ANDROID:`
-    - add a `Fixes:` tag that cites the patch with the bug
-    - Example:
-```
-        ANDROID: fix android-specific bug in foobar.c
+## Device context
 
-        This is the detailed description of the important fix
+| Item | Value |
+|------|-------|
+| Codename | `anakin` |
+| Models | ROG Phone 5 / 5s (`ZS673KS`, `ASUS_I005D`) |
+| SoC | Qualcomm SM8350 (Snapdragon 888 / 888+) |
+| Platform | `lahaina` |
+| Stock baseline | Android 13, WW `33.0210.0210.200` |
 
-        Fixes: 1234abcd2468 ("foobar: add cool feature")
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
+Further bring-up notes (fingerprint, `vendor_boot`, kernel config rationale) live in the device-tree project under `Code/anakin-los/`.
 
-- If the patch is a new feature
-    - tag the patch subject with `ANDROID:`
-    - add a `Bug:` tag with the Android bug (required for android-specific features)
+## Upstreaming changes
 
-# Vibrator driver for HHG device
-## How to merge the driver into kernel source tree
-
- 1. Copy \${this_project}/drivers/hid/hid-aksys.c into \${your_kernel_root}/drivers/hid/
-
- 2. Compare and merge \${this_project}/drivers/hid/hid-ids.h into \${your_kernel_root}/drivers/hid/hid-ids.h :
- Add the following code before the last line of this file
-
-    ```c
-		#define USB_VENDER_ID_QUALCOMM  0x0a12
-		#define USB_VENDER_ID_TEMP_HHG_AKSY 0x1234
-		#define USB_PRODUCT_ID_AKSYS_HHG  0x1000
-    ```
-
- 3. Merge \${this_project}/drivers/hid/Kconfig into \${your_kernel_root}/drivers/hid/Kconfig :
-Add the following code before the last line of this file
-
-		config HID_AKSYS_QRD
-    		tristate "AKSys gamepad USB adapter support"
-    		depends on HID
-    		---help---
-    		Support for AKSys gamepad USB adapter
-
-    	config AKSYS_QRD_FF
-    		bool "AKSys gamepad USB adapter force feedback support"
-    		depends on HID_AKSYS_QRD
-    		select INPUT_FF_MEMLESS
-    		---help---
-    		Say Y here if you have a AKSys gamepad USB adapter and want to
-    		enable force feedback support for it.
-    		
- 4. Merge \${this_project}/drivers/hid/Makefile into \${your_kernel_root}/drivers/hid/Makefile :
- Add the following code at the end of this file
-
-		obj-$(CONFIG_HID_AKSYS_QRD)	+= hid-aksys.o
-		
- 5. Modify your kernel's default build configuration file. Add the following two lines:
-
-        CONFIG_HID_AKSYS_QRD=m
-        CONFIG_AKSYS_QRD_FF=y
+Patches here are device- and fork-specific. If you want to contribute back to ViP3R-KERNELs, rebase onto `upstream/master_release_t_1` and open a PR there. Do not expect Android GKI / AOSP common-kernel submission rules to apply to this tree.

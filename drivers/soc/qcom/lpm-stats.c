@@ -829,10 +829,10 @@ void lpm_stats_suspend_exit(void)
 #endif 
 	update_level_stats(&suspend_time_stats, exit_time, true);
 #ifdef CONFIG_ASUS_POWER_DEBUG
-    //[PM_debug +++]
+	//[PM_debug +++]
+	//irq debug — must stay inside this ifdef (ns only declared here)
+	ASUSEvtlog("[PM] Suspended for %lld.%09u secs.\n", exit_time, ns);
+	//[PM_debug ---]
 #endif
-    //irq debug
-    ASUSEvtlog("[PM] Suspended for %lld.%09u secs.\n", exit_time, ns);
-    //[PM_debug ---]
 }
 EXPORT_SYMBOL(lpm_stats_suspend_exit);
