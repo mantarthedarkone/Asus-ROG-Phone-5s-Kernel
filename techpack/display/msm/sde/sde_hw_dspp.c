@@ -462,10 +462,11 @@ blk_init_error:
 
 void sde_hw_dspp_destroy(struct sde_hw_dspp *dspp)
 {
-	if (dspp) {
-		reg_dmav1_deinit_dspp_ops(dspp->idx);
-		reg_dmav1_deinit_ltm_ops(dspp->idx);
-		sde_hw_blk_destroy(&dspp->base);
-	}
+	if (!dspp)
+		return;
+
+	reg_dmav1_deinit_dspp_ops(dspp->idx);
+	reg_dmav1_deinit_ltm_ops(dspp->idx);
+	sde_hw_blk_destroy(&dspp->base);
 	kfree(dspp);
 }

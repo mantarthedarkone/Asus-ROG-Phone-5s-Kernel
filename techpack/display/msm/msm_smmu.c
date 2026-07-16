@@ -21,6 +21,8 @@
 #include <linux/pm_runtime.h>
 #include <linux/msm_dma_iommu_mapping.h>
 #include <linux/dma-mapping.h>
+#include <linux/ratelimit.h>
+#include <linux/atomic.h>
 
 #include <soc/qcom/secure_buffer.h>
 
@@ -426,7 +428,9 @@ static int msm_smmu_fault_handler(struct iommu_domain *domain,
 		int flags, void *token)
 {
 	struct msm_smmu_client *client;
-	int rc = -EINVAL;
+	static atomic_t fault_count;
+	static DEFINE_RATELIMIT_STATE(rs, 5 * HZ, 3);
+	int n;
 
 	if (!token) {
 		DRM_ERROR("Error: token is NULL\n");
@@ -437,14 +441,21 @@ static int msm_smmu_fault_handler(struct iommu_domain *domain,
 
 	/* see iommu.h for fault flags definition */
 	SDE_EVT32(iova, flags);
-	DRM_ERROR("trigger dump, iova=0x%08lx, flags=0x%x\n", iova, flags);
-	DRM_ERROR("SMMU device:%s", client->dev ? client->dev->kobj.name : "");
 
 	/*
-	 * return -ENOSYS to allow smmu driver to dump out useful
-	 * debug info.
+	 * anakin bring-up: SMMU fault storms (cont-splash IOVAs) were wiping
+	 * the 256K log ring and drowning the real sde_kms_hw_init SDE_ERROR.
+	 * Rate-limit DRM prints and claim the fault so arm-smmu skips its
+	 * verbose per-fault register dump. Faults still terminate (RESUME).
 	 */
-	return rc;
+	n = atomic_inc_return(&fault_count);
+	if (n <= 8 || __ratelimit(&rs))
+		DRM_ERROR("SMMU fault #%d device:%s iova=0x%08lx flags=0x%x\n",
+			  n,
+			  client->dev ? client->dev->kobj.name : "",
+			  iova, flags);
+
+	return 0;
 }
 
 /**

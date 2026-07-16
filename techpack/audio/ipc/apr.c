@@ -1254,6 +1254,25 @@ static int apr_probe(struct platform_device *pdev)
 		ret = 0;
 	}
 	INIT_WORK(&apr_cb_work, state_notify_cb);
+
+	/*
+	 * anakin bring-up: ADSP is often already ONLINE (boot_adsp/boot 1)
+	 * before APR finishes registering for SSR/PDR. SSR does not replay
+	 * SUBSYS_AFTER_POWERUP, so of_platform_populate never runs and
+	 * lahaina-asoc-snd / sound card never appear. If ADSP is already
+	 * available, force the up path once.
+	 */
+	if (!strcmp(subsys_name, "apr_adsp")) {
+		void *subsys = subsystem_get("adsp");
+
+		if (!IS_ERR_OR_NULL(subsys)) {
+			pr_info("%s: ADSP already up — force apr_adsp_up for sound\n",
+				__func__);
+			apr_adsp_up();
+			subsystem_put(subsys);
+		}
+	}
+
 	return apr_debug_init();
 }
 

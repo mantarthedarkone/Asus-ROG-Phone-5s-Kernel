@@ -260,10 +260,15 @@ static void _sde_vm_deinit(struct sde_kms *sde_kms, struct sde_vm_ops *ops)
 {
 	struct sde_vm_primary *sde_vm;
 
-	if (!sde_kms->vm)
+	if (!sde_kms || !sde_kms->vm)
 		return;
 
-	memset(ops, 0, sizeof(*ops));
+	/*
+	 * Zero ops first so any concurrent sde_vm_get_ops() users see a dead
+	 * table rather than half-valid hooks during teardown.
+	 */
+	if (ops)
+		memset(ops, 0, sizeof(*ops));
 
 	sde_vm = to_vm_primary(sde_kms->vm);
 
@@ -276,6 +281,15 @@ static void _sde_vm_deinit(struct sde_kms *sde_kms, struct sde_vm_ops *ops)
 	if (sde_vm->irq_desc)
 		sde_vm_free_irq(sde_vm->irq_desc);
 
+	/*
+	 * CRITICAL: clear kms->vm before free. On msgq/hh init failure the
+	 * bring-up path continues without TUI/VM, but left a dangling vm
+	 * pointer. sde_kms_check_vm_request then saw non-NULL ops with NULL
+	 * hooks and returned -EINVAL for every atomic commit:
+	 *   "vm switch request checks failed" / drmModeAtomicCommit EINVAL
+	 * → CompManager "Composition strategies exhausted" → black UI.
+	 */
+	sde_kms->vm = NULL;
 	kfree(sde_vm);
 }
 
@@ -330,7 +344,12 @@ int sde_vm_primary_init(struct sde_kms *kms)
 
 	return 0;
 init_fail:
-	_sde_vm_deinit(kms, &sde_vm->base.vm_ops);
+	/* kms->vm may or may not be set depending on how far init got */
+	if (kms->vm) {
+		_sde_vm_deinit(kms, &sde_vm->base.vm_ops);
+	} else {
+		kfree(sde_vm);
+	}
 
 	return rc;
 }

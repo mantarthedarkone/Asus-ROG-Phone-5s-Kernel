@@ -528,6 +528,8 @@ int sde_rm_destroy(struct sde_rm *rm)
 				list) {
 			list_del(&hw_cur->list);
 			_sde_rm_hw_destroy(hw_cur->type, hw_cur->hw);
+			/* avoid double-free if destroy races / re-enters */
+			hw_cur->hw = NULL;
 			kfree(hw_cur);
 		}
 	}

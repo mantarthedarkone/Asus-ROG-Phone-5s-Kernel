@@ -7825,14 +7825,23 @@ static struct snd_soc_card *populate_snd_card_dailinks(struct device *dev)
 		}
 #endif
 
+		/*
+		 * ANAKIN bring-up: DT has qcom,wcn-bt=<1>, but btfmslim_slave
+		 * never appears on the SLIM bus (qca6490 not enumerated until
+		 * BT is fully up). ASoC then permanently EPROBE_DEFERs
+		 * SLIMBUS_7_RX (-517), the whole sound card never registers,
+		 * /proc/asound/cards stays empty, and AudioService hangs boot.
+		 *
+		 * Skip WCN/BTFM BE dailinks so primary (bolero/WCD/stub) card
+		 * can register. Re-enable once BT SLIM enum + btfm_slim bind.
+		 * Cost: no SCO/A2DP-via-SLIMBUS_7 path until then (A2DP HIDL OK).
+		 */
 		rc = of_property_read_u32(dev->of_node, "qcom,wcn-bt", &val);
 		if (!rc && val) {
-			dev_dbg(dev, "%s(): WCN BT support present\n",
-				__func__);
-			memcpy(msm_lahaina_dai_links + total_links,
-			       msm_wcn_be_dai_links,
-			       sizeof(msm_wcn_be_dai_links));
-			total_links += ARRAY_SIZE(msm_wcn_be_dai_links);
+			dev_info(dev,
+				 "%s: DT qcom,wcn-bt=%u but skipping WCN BE "
+				 "dailinks (btfmslim_slave not on SLIM bus)\n",
+				 __func__, val);
 		}
 
 		rc = of_property_read_u32(dev->of_node, "qcom,afe-rxtx-lb",
@@ -7850,14 +7859,11 @@ static struct snd_soc_card *populate_snd_card_dailinks(struct device *dev)
 		if (rc) {
 			dev_dbg(dev, "%s: No DT match wcn btfm interface\n",
 				__func__);
-		} else {
-			if (wcn_btfm_intf) {
-				memcpy(msm_lahaina_dai_links + total_links,
-					msm_wcn_btfm_be_dai_links,
-					sizeof(msm_wcn_btfm_be_dai_links));
-				total_links +=
-					ARRAY_SIZE(msm_wcn_btfm_be_dai_links);
-			}
+		} else if (wcn_btfm_intf) {
+			dev_info(dev,
+				 "%s: DT qcom,wcn-btfm=%u but skipping BTFM BE "
+				 "dailinks (btfmslim_slave not on SLIM bus)\n",
+				 __func__, wcn_btfm_intf);
 		}
 		dailink = msm_lahaina_dai_links;
 	} else if(!strcmp(match->data, "stub_codec")) {

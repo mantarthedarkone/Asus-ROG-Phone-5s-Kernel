@@ -2785,9 +2785,13 @@ static int sde_kms_check_vm_request(struct msm_kms *kms,
 	if (!vm_ops)
 		return 0;
 
+	/*
+	 * Incomplete ops (failed VM bring-up left a stub / zeroed table) must
+	 * not fail normal display commits. Treat as "no VM".
+	 */
 	if (!vm_ops->vm_request_valid || !vm_ops->vm_owns_hw ||
 				!vm_ops->vm_acquire)
-		return -EINVAL;
+		return 0;
 
 
 	for_each_oldnew_crtc_in_state(state, crtc, old_cstate, new_cstate, i) {
@@ -3068,8 +3072,18 @@ static int sde_kms_atomic_check(struct msm_kms *kms,
 
 	ret = sde_kms_check_vm_request(kms, state);
 	if (ret) {
-		SDE_ERROR("vm switch request checks failed\n");
-		goto end;
+		/*
+		 * anakin: if VM init failed (no Gunyah/msgq), ops may be absent
+		 * or incomplete. Prefer skipping VM checks over blocking every
+		 * frame with EINVAL (seen as BAD_DISPLAY / strategies exhausted).
+		 */
+		if (!sde_vm_get_ops(sde_kms)) {
+			SDE_DEBUG("vm checks failed but no vm ops — skip\n");
+			ret = 0;
+		} else {
+			SDE_ERROR("vm switch request checks failed\n");
+			goto end;
+		}
 	}
 
 	ret = drm_atomic_helper_check(dev, state);
@@ -4120,6 +4134,7 @@ static int _sde_kms_mmu_init(struct sde_kms *sde_kms)
 			ret = PTR_ERR(mmu);
 			SDE_DEBUG("failed to init iommu id %d: rc:%d\n",
 								i, ret);
+			pr_err("anakin-sde: mmu skip domain=%d rc=%d\n", i, ret);
 			continue;
 		}
 
@@ -4127,6 +4142,8 @@ static int _sde_kms_mmu_init(struct sde_kms *sde_kms)
 			mmu, "sde");
 		if (IS_ERR(aspace)) {
 			ret = PTR_ERR(aspace);
+			pr_err("anakin-sde: FAIL aspace domain=%d rc=%d\n",
+			       i, ret);
 			mmu->funcs->destroy(mmu);
 			goto fail;
 		}
@@ -4140,8 +4157,11 @@ static int _sde_kms_mmu_init(struct sde_kms *sde_kms)
 			ret = _sde_kms_map_all_splash_regions(sde_kms);
 			if (ret) {
 				SDE_ERROR("failed to map ret:%d\n", ret);
+				pr_err("anakin-sde: FAIL splash_map rc=%d\n",
+				       ret);
 				goto fail;
 			}
+			pr_err("anakin-sde: splash_map ok\n");
 		}
 
 		/*
@@ -4153,8 +4173,11 @@ static int _sde_kms_mmu_init(struct sde_kms *sde_kms)
 		if (ret) {
 			SDE_ERROR("failed to set_att ret:%d, early_map:%d\n",
 					ret, early_map);
+			pr_err("anakin-sde: FAIL clear_early_map domain=%d rc=%d\n",
+			       i, ret);
 			goto early_map_fail;
 		}
+		pr_err("anakin-sde: early_map cleared domain=%d\n", i);
 	}
 
 	sde_kms->base.aspace = sde_kms->aspace[0];
@@ -4603,39 +4626,52 @@ static int _sde_kms_hw_init_blocks(struct sde_kms *sde_kms,
 	struct sde_rm *rm = NULL;
 	int i, rc = -EINVAL;
 
+	/* anakin: unique breadcrumbs survive SMMU/log storms in ramoops */
+	pr_err("anakin-sde: hw_init_blocks enter splash_regions=%u splash_displays=%u\n",
+	       sde_kms->splash_data.num_splash_regions,
+	       sde_kms->splash_data.num_splash_displays);
+
 	sde_kms->catalog = sde_hw_catalog_init(dev);
 	if (IS_ERR_OR_NULL(sde_kms->catalog)) {
 		rc = PTR_ERR(sde_kms->catalog);
 		if (!sde_kms->catalog)
 			rc = -EINVAL;
 		SDE_ERROR("catalog init failed: %d\n", rc);
+		pr_err("anakin-sde: FAIL catalog rc=%d\n", rc);
 		sde_kms->catalog = NULL;
 		goto power_error;
 	}
 	sde_kms->core_rev = sde_kms->catalog->hwversion;
 
 	pr_info("sde hardware revision:0x%x\n", sde_kms->core_rev);
+	pr_err("anakin-sde: catalog ok rev=0x%x\n", sde_kms->core_rev);
 
 	/* initialize power domain if defined */
 	rc = _sde_kms_hw_init_power_helper(dev, sde_kms);
 	if (rc) {
 		SDE_ERROR("_sde_kms_hw_init_power_helper failed: %d\n", rc);
+		pr_err("anakin-sde: FAIL power_helper rc=%d\n", rc);
 		goto genpd_err;
 	}
+	pr_err("anakin-sde: power_helper ok\n");
 
 	rc = _sde_kms_mmu_init(sde_kms);
 	if (rc) {
 		SDE_ERROR("sde_kms_mmu_init failed: %d\n", rc);
+		pr_err("anakin-sde: FAIL mmu_init rc=%d\n", rc);
 		goto power_error;
 	}
+	pr_err("anakin-sde: mmu_init ok\n");
 
 	/* Initialize reg dma block which is a singleton */
 	rc = sde_reg_dma_init(sde_kms->reg_dma, sde_kms->catalog,
 			sde_kms->dev);
 	if (rc) {
 		SDE_ERROR("failed: reg dma init failed\n");
+		pr_err("anakin-sde: FAIL reg_dma rc=%d\n", rc);
 		goto power_error;
 	}
+	pr_err("anakin-sde: reg_dma ok\n");
 
 	sde_dbg_init_dbg_buses(sde_kms->core_rev);
 
@@ -4644,8 +4680,10 @@ static int _sde_kms_hw_init_blocks(struct sde_kms *sde_kms,
 			sde_kms->dev);
 	if (rc) {
 		SDE_ERROR("rm init failed: %d\n", rc);
+		pr_err("anakin-sde: FAIL rm_init rc=%d\n", rc);
 		goto power_error;
 	}
+	pr_err("anakin-sde: rm_init ok\n");
 
 	sde_kms->rm_init = true;
 
@@ -4653,9 +4691,11 @@ static int _sde_kms_hw_init_blocks(struct sde_kms *sde_kms,
 	if (IS_ERR_OR_NULL(sde_kms->hw_intr)) {
 		rc = PTR_ERR(sde_kms->hw_intr);
 		SDE_ERROR("hw_intr init failed: %d\n", rc);
+		pr_err("anakin-sde: FAIL hw_intr rc=%d\n", rc);
 		sde_kms->hw_intr = NULL;
 		goto hw_intr_init_err;
 	}
+	pr_err("anakin-sde: hw_intr ok\n");
 
 	/*
 	 * Attempt continuous splash handoff only if reserved
@@ -4669,6 +4709,8 @@ static int _sde_kms_hw_init_blocks(struct sde_kms *sde_kms,
 
 		ret = sde_rm_cont_splash_res_init(priv, &sde_kms->rm,
 				&sde_kms->splash_data, sde_kms->catalog);
+		pr_err("anakin-sde: cont_splash_res_init ret=%d displays=%d\n",
+		       ret, display_count);
 
 		for (i = 0; i < display_count; i++) {
 			display = &sde_kms->splash_data.splash_display[i];
@@ -4680,6 +4722,8 @@ static int _sde_kms_hw_init_blocks(struct sde_kms *sde_kms,
 				_sde_kms_free_splash_display_data(
 						sde_kms, display);
 		}
+	} else {
+		pr_err("anakin-sde: skip cont_splash_res_init (no regions)\n");
 	}
 
 	sde_kms->hw_mdp = sde_rm_get_mdp(&sde_kms->rm);
@@ -4688,9 +4732,11 @@ static int _sde_kms_hw_init_blocks(struct sde_kms *sde_kms,
 		if (!sde_kms->hw_mdp)
 			rc = -EINVAL;
 		SDE_ERROR("failed to get hw_mdp: %d\n", rc);
+		pr_err("anakin-sde: FAIL hw_mdp rc=%d\n", rc);
 		sde_kms->hw_mdp = NULL;
 		goto power_error;
 	}
+	pr_err("anakin-sde: hw_mdp ok\n");
 
 	for (i = 0; i < sde_kms->catalog->vbif_count; i++) {
 		u32 vbif_idx = sde_kms->catalog->vbif[i].id;
@@ -4702,10 +4748,13 @@ static int _sde_kms_hw_init_blocks(struct sde_kms *sde_kms,
 			if (!sde_kms->hw_vbif[vbif_idx])
 				rc = -EINVAL;
 			SDE_ERROR("failed to init vbif %d: %d\n", vbif_idx, rc);
+			pr_err("anakin-sde: FAIL vbif idx=%u rc=%d\n",
+			       vbif_idx, rc);
 			sde_kms->hw_vbif[vbif_idx] = NULL;
 			goto power_error;
 		}
 	}
+	pr_err("anakin-sde: vbif ok count=%d\n", sde_kms->catalog->vbif_count);
 
 	if (sde_kms->catalog->uidle_cfg.uidle_rev) {
 		sde_kms->hw_uidle = sde_hw_uidle_init(UIDLE, sde_kms->mmio,
@@ -4729,6 +4778,7 @@ static int _sde_kms_hw_init_blocks(struct sde_kms *sde_kms,
 		if (IS_ERR_OR_NULL(sde_kms->hw_sid)) {
 			rc = PTR_ERR(sde_kms->hw_sid);
 			SDE_ERROR("failed to init sid %ld\n", rc);
+			pr_err("anakin-sde: FAIL sid rc=%d\n", rc);
 			sde_kms->hw_sid = NULL;
 			goto power_error;
 		}
@@ -4738,8 +4788,10 @@ static int _sde_kms_hw_init_blocks(struct sde_kms *sde_kms,
 			&priv->phandle, "core_clk");
 	if (rc) {
 		SDE_ERROR("failed to init perf %d\n", rc);
+		pr_err("anakin-sde: FAIL perf rc=%d\n", rc);
 		goto perf_err;
 	}
+	pr_err("anakin-sde: perf ok\n");
 
 	/*
 	 * _sde_kms_drm_obj_init should create the DRM related objects
@@ -4748,9 +4800,11 @@ static int _sde_kms_hw_init_blocks(struct sde_kms *sde_kms,
 	rc = _sde_kms_drm_obj_init(sde_kms);
 	if (rc) {
 		SDE_ERROR("modeset init failed: %d\n", rc);
+		pr_err("anakin-sde: FAIL modeset/drm_obj rc=%d\n", rc);
 		goto drm_obj_init_err;
 	}
 
+	pr_err("anakin-sde: hw_init_blocks OK\n");
 	return 0;
 
 genpd_err:
@@ -4759,6 +4813,7 @@ drm_obj_init_err:
 hw_intr_init_err:
 perf_err:
 power_error:
+	pr_err("anakin-sde: hw_init_blocks EXIT fail rc=%d\n", rc);
 	return rc;
 }
 
@@ -4815,17 +4870,27 @@ static int sde_kms_hw_init(struct msm_kms *kms)
 		goto end;
 	}
 
+	pr_err("anakin-sde: sde_kms_hw_init enter\n");
+
 	rc = _sde_kms_hw_init_ioremap(sde_kms, platformdev);
-	if (rc)
+	if (rc) {
+		pr_err("anakin-sde: FAIL ioremap rc=%d\n", rc);
 		goto error;
+	}
+	pr_err("anakin-sde: ioremap ok\n");
 
 	rc = _sde_kms_get_splash_data(sde_kms, &sde_kms->splash_data);
 	if (rc)
 		SDE_DEBUG("sde splash data fetch failed: %d\n", rc);
+	pr_err("anakin-sde: splash_data regions=%u displays=%u (get_rc=%d)\n",
+	       sde_kms->splash_data.num_splash_regions,
+	       sde_kms->splash_data.num_splash_displays, rc);
 
 	rc = _sde_kms_hw_init_blocks(sde_kms, dev, priv);
-	if (rc)
+	if (rc) {
+		pr_err("anakin-sde: FAIL hw_init_blocks rc=%d (trigger)\n", rc);
 		goto error;
+	}
 
 	dev->mode_config.min_width = sde_kms->catalog->min_display_width;
 	dev->mode_config.min_height = sde_kms->catalog->min_display_height;
@@ -4858,12 +4923,21 @@ static int sde_kms_hw_init(struct msm_kms *kms)
 		sde_dbg_set_hw_ownership_status(true);
 	}
 	if (rc) {
+		/*
+		 * anakin bring-up: HH/Gunyah msgq is often unavailable
+		 * (initcall_blacklist of hh_* or no hypervisor). TUI/VM
+		 * handoff is optional — do not fail the whole display stack.
+		 */
 		SDE_ERROR("failed to initialize VM ops, rc: %d\n", rc);
-		goto error;
+		pr_err("anakin-sde: vm_init rc=%d — continuing without SDE VM/TUI\n",
+		       rc);
+		rc = 0;
 	}
 
+	pr_err("anakin-sde: sde_kms_hw_init OK\n");
 	return 0;
 error:
+	pr_err("anakin-sde: sde_kms_hw_init ERROR PATH rc=%d -> destroy\n", rc);
 	_sde_kms_hw_destroy(sde_kms, platformdev);
 end:
 	return rc;
