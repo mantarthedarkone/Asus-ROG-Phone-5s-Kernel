@@ -393,6 +393,22 @@ static struct device *msm_smmu_device_add(struct device *dev,
 
 	smmu->client = msm_smmu_get_smmu(compat);
 	if (IS_ERR_OR_NULL(smmu->client)) {
+		/*
+		 * anakin bring-up: NRT SMMU context banks are often not
+		 * present in the device tree (common for stock DTs that
+		 * configure all SMMU contexts in the bootloader). Fall
+		 * back to the non-NRT counterpart so display DMA mapping
+		 * still works for boot animation and general display.
+		 */
+		if (domain == MSM_SMMU_DOMAIN_NRT_UNSECURE) {
+			DRM_WARN("NRT unsec SMMU not in DT, falling back to unsecure\n");
+			smmu->client = msm_smmu_get_smmu("qcom,smmu_sde_unsec");
+		} else if (domain == MSM_SMMU_DOMAIN_NRT_SECURE) {
+			DRM_WARN("NRT secure SMMU not in DT, falling back to secure\n");
+			smmu->client = msm_smmu_get_smmu("qcom,smmu_sde_sec");
+		}
+	}
+	if (IS_ERR_OR_NULL(smmu->client)) {
 		DRM_ERROR("unable to find domain %d compat: %s\n", domain,
 				compat);
 		return ERR_PTR(-ENODEV);

@@ -75,7 +75,35 @@ make O=out -j$(nproc)
 
 Boot image output: `out/arch/arm64/boot/Image`. Wrap with your device DTB / `vendor_boot` flow as usual.
 
-A convenience wrapper lives at `../build_kernel.sh` in the parent project.
+A convenience wrapper lives at `../build_kernel.sh` in the parent project.  
+QGKI + KernelSU ROM builds: `../build_kernel_gki.sh` (sets `ASUS_BUILD_PROJECT=ZS673KS`).
+
+### Vendor DTS / DTBs (from ASUS GPL)
+
+`arch/arm64/boot/dts/vendor/` is imported from the official ASUS kernel-src tarball
+(`ASUS_I005_1-33.0210.0210.200-kernel-src.tar.gz`). See `arch/arm64/boot/dts/vendor/ORIGIN.md`.
+
+| Artifact | Source |
+|----------|--------|
+| Base multi-DTB | `lahaina.dtb`, `lahaina-v2.dtb`, `lahaina-v2.1.dtb` |
+| Board DTBOs | `ZS673KS-*-overlay.dtbo`, `ZS676KS-*-overlay.dtbo` |
+
+Build DTBs + pack `dtbo.img`:
+
+```bash
+# from parent project
+./build_dtbs.sh
+# → kernel_src/out_dtb/collected/prebuilt_dtb/dtb{0,1,2}.dtb
+# → kernel_src/out_dtb/collected/dtbo/ZS*.dtbo
+# → kernel_src/out_dtb/collected/dtbo.img  (also installs device prebuilt/)
+```
+
+Requires `CONFIG_BUILD_ARM64_DT_OVERLAY=y` (in `anakin_nethunter.config`),
+`ASUS_BUILD_PROJECT=ZS673KS`, and host `mkdtboimg`.
+
+On `33.0210.0210.200` sources, base DTBs and DTBO **payloads are bit-identical**
+to factory images. Device tree still uses `BOARD_PREBUILT_*` dirs so ABL only
+sees the filtered multi-DTB (not the full unfiltered `make dtbs` zoo).
 
 ## LineageOS integration
 
