@@ -34,7 +34,7 @@ Related repos: [Asus-ROG-Phone-5s-DeviceTree](https://github.com/mantarthedarkon
 | Branch | Purpose |
 |--------|---------|
 | `lineage-23.2` | LineageOS 23.2 (Android 16) ROM kernel, built by the device tree (`repo sync` default) |
-| `lineage-23.2-jul16-running` | **Stable kernel** (`5.4.241-IAmTheDarkOne-Stable`): exact source of the tested KernelSU build, verified by rebuild; KernelSU v0.9.5 submodule |
+| `lineage-23.2-stable` | **Stable kernel** (`5.4.241-IAmTheDarkOne-Stable`): exact source of the tested KernelSU build, verified by rebuild; KernelSU v0.9.5 submodule |
 | `master_release_t_1` | Tracks upstream ViP3R release branch |
 
 ## What changed in this fork
@@ -60,7 +60,7 @@ Our work sits on top of the ViP3R tree in commit `208ccfc99` (*anakin: 5S finger
 ### Stable kernel (recommended)
 
 ```bash
-git clone --recurse-submodules -b lineage-23.2-jul16-running \
+git clone --recurse-submodules -b lineage-23.2-stable \
     https://github.com/mantarthedarkone/Asus-ROG-Phone-5s-Kernel.git
 cd Asus-ROG-Phone-5s-Kernel
 CLANG_DIR=/path/to/clang-r450784e ./build_stable.sh
