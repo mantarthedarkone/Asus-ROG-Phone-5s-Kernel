@@ -34,7 +34,7 @@ Related repos: [Asus-ROG-Phone-5s-DeviceTree](https://github.com/mantarthedarkon
 | Branch | Purpose |
 |--------|---------|
 | `lineage-23.2` | LineageOS 23.2 (Android 16) ROM kernel, built by the device tree (`repo sync` default) |
-| `lineage-23.2-jul16-running` | Source of the tested July 16 KernelSU build (`g549fb70-dirty`), with KernelSU as a submodule and its exact `.config` |
+| `lineage-23.2-stable` | Source of the tested July 16 KernelSU build (`g549fb70-dirty`), with KernelSU as a submodule and its exact `.config` |
 | `master_release_t_1` | Tracks upstream ViP3R release branch |
 
 ## What changed in this fork
