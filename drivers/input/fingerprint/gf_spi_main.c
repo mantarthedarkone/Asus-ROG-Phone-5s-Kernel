@@ -603,12 +603,6 @@ static const struct file_operations gf_fops = {
 #endif
 };
 
-static struct notifier_block goodix_noti_block;
-static struct drm_panel *active_panel;
-
-/* Forward declaration — used by goodix_fb_state_chg_callback below */
-static int drm_check_dt(struct device_node *np);
-
 static int goodix_fb_state_chg_callback(struct notifier_block *nb,
 		unsigned long val, void *data)
 {
@@ -616,10 +610,6 @@ static int goodix_fb_state_chg_callback(struct notifier_block *nb,
 	struct fb_event *evdata = data;
 	unsigned int blank = 0;
 	char msg = 0;
-
-	/* NOTE: DRM_PANEL_EVENT_PANEL_ADD is not defined in the upstream
-	 * kernel, so this block never executes.  The panel detection logic
-	 * in gf_register_drm_callback() already handles deferred probing. */
 
 	if (!((val == DRM_PANEL_EARLY_EVENT_BLANK) || (val == DRM_PANEL_EVENT_BLANK))) {
 		pr_err("[GF] event(%lu) do not need process", val);
@@ -664,6 +654,8 @@ static int goodix_fb_state_chg_callback(struct notifier_block *nb,
 	return NOTIFY_OK;
 }
 
+static struct notifier_block goodix_noti_block;
+static struct drm_panel *active_panel;
 static int drm_check_dt(struct device_node *np)
 {
     int i = 0;
@@ -698,24 +690,14 @@ void gf_register_drm_callback(struct gf_dev *gf_dev)
 	struct device *dev = &gf_dev->spi->dev;
 	struct device_node *np = dev->of_node;
 	int ret = 0;
-	int i;
 
 	pr_err("[GF] RegisterDRMCallback");
+	ret = drm_check_dt(np);
+	if (ret) {
+		pr_err("[GF] parse drm-panel fail");
+	}
 
 	goodix_noti_block.notifier_call = goodix_fb_state_chg_callback;
-
-	/* anakin bring-up: panel may not be registered yet at probe time,
-	 * but drm_check_dt will fail if the phandle is in the DT. Only
-	 * defer registration if of_count_phandle_with_args returned >0 */
-	i = of_count_phandle_with_args(np, "panel", NULL);
-	if (i > 0) {
-		ret = drm_check_dt(np);
-		if (ret) {
-			/* phandle exists but panel not yet registered —
-			 * probe will be deferred and retried later */
-			pr_info("[GF] panel not ready yet, will retry on next probe\n");
-		}
-	}
 
 	if (active_panel) {
 		pr_err("[GF] RegisterDRMCallback: registering fb notification");
