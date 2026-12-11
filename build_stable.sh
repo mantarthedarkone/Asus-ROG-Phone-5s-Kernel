@@ -39,7 +39,10 @@ ARGS=(O="$OUT" ARCH=arm64 CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm
       READELF=llvm-readelf HOSTCC=clang HOSTCXX=clang++
       CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-none-eabi-
       CLANG_TRIPLE=aarch64-linux-gnu-
-      KCFLAGS=-Wno-unneeded-internal-declaration)
+      KCFLAGS=-Wno-unneeded-internal-declaration
+      # Empty LOCALVERSION stops scripts/setlocalversion appending '+'
+      # for a git tree, so uname -r is exactly ...-IAmTheDarkOne-Stable.
+      LOCALVERSION=)
 
 make "${ARGS[@]}" anakin_stable_defconfig
 make "${ARGS[@]}" -j"$JOBS" Image
