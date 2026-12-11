@@ -91,7 +91,10 @@ config INET
 	  Short answer: say Y.
 
 if INET
-source "net/wireguard/Kconfig"
+# net/wireguard is fetched at build time by scripts/fetch-latest-wireguard.sh,
+# which cannot write inside the Lineage build sandbox; anakin does not enable
+# CONFIG_WIREGUARD, so the include is dropped.
+# source "net/wireguard/Kconfig"
 source "net/ipv4/Kconfig"
 source "net/ipv6/Kconfig"
 source "net/netlabel/Kconfig"

@@ -4,9 +4,12 @@
 
 #include <linux/types.h>
 
+/* Kernel-only: libc provides sched_param to userspace (bionic conflict). */
+#ifdef __KERNEL__
 struct sched_param {
 	int sched_priority;
 };
+#endif
 
 #define SCHED_ATTR_SIZE_VER0	48	/* sizeof first published struct */
 #define SCHED_ATTR_SIZE_VER1	56	/* add: util_{min,max} */
