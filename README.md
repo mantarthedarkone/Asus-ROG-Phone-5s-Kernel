@@ -34,7 +34,7 @@ Related repos: [Asus-ROG-Phone-5s-DeviceTree](https://github.com/mantarthedarkon
 | Branch | Purpose |
 |--------|---------|
 | `lineage-23.2` | LineageOS 23.2 (Android 16) ROM kernel, built by the device tree (`repo sync` default) |
-| `lineage-23.2-jul16-running` | Source of the tested July 16 KernelSU build (`g549fb70-dirty`), with KernelSU as a submodule and its exact `.config` |
+| `lineage-23.2-jul16-running` | **Stable kernel** (`5.4.241-IAmTheDarkOne-Stable`): exact source of the tested KernelSU build, verified by rebuild; KernelSU v0.9.5 submodule |
 | `master_release_t_1` | Tracks upstream ViP3R release branch |
 
 ## What changed in this fork
@@ -57,6 +57,26 @@ Our work sits on top of the ViP3R tree in commit `208ccfc99` (*anakin: 5S finger
 
 ## Building
 
+### Stable kernel (recommended)
+
+```bash
+git clone --recurse-submodules -b lineage-23.2-jul16-running \
+    https://github.com/mantarthedarkone/Asus-ROG-Phone-5s-Kernel.git
+cd Asus-ROG-Phone-5s-Kernel
+CLANG_DIR=/path/to/clang-r450784e ./build_stable.sh
+```
+
+Needs Android clang **14.0.7 (r450784e)** and aarch64 binutils. Output:
+`out_stable/arch/arm64/boot/Image`, `uname -r` = `5.4.241-IAmTheDarkOne-Stable`.
+Repack it into your boot image keeping the existing ramdisk (boot header v3).
+
+`arch/arm64/configs/anakin_jul16_running.config` is the exact config of the
+original `g549fb70c9d85-dirty` build; `anakin_stable_defconfig` differs from it
+only in the version string. `/proc/config.gz` intentionally reports the stock
+config (upstream "Use the stock config for /proc/config.gz").
+
+### Other configs
+
 Requires a Clang/LLVM toolchain and standard arm64 cross tools. From the repo root:
 
 ```bash
@@ -76,8 +96,7 @@ make O=out -j$(nproc)
 
 Boot image output: `out/arch/arm64/boot/Image`. Wrap with your device DTB / `vendor_boot` flow as usual.
 
-A convenience wrapper lives at `../build_kernel.sh` in the parent project.  
-QGKI + KernelSU ROM builds: `../build_kernel_gki.sh` (sets `ASUS_BUILD_PROJECT=ZS673KS`).
+QGKI builds need `ASUS_BUILD_PROJECT=ZS673KS` in the environment (see `build_stable.sh`).
 
 ### Vendor DTS / DTBs (from ASUS GPL)
 
