@@ -33,7 +33,8 @@ Related repos: [Asus-ROG-Phone-5s-DeviceTree](https://github.com/mantarthedarkon
 
 | Branch | Purpose |
 |--------|---------|
-| `lineage-24.0` | LineageOS 24 device-tree integration (`repo sync` default) |
+| `lineage-23.2` | LineageOS 23.2 (Android 16) ROM kernel, built by the device tree (`repo sync` default) |
+| `lineage-23.2-jul16-running` | Source of the tested July 16 KernelSU build (`g549fb70-dirty`), with KernelSU as a submodule and its exact `.config` |
 | `master_release_t_1` | Tracks upstream ViP3R release branch |
 
 ## What changed in this fork
@@ -81,7 +82,7 @@ QGKI + KernelSU ROM builds: `../build_kernel_gki.sh` (sets `ASUS_BUILD_PROJECT=Z
 ### Vendor DTS / DTBs (from ASUS GPL)
 
 `arch/arm64/boot/dts/vendor/` is imported from the official ASUS kernel-src tarball
-(`ASUS_I005_1-33.0210.0210.200-kernel-src.tar.gz`). See `arch/arm64/boot/dts/vendor/ORIGIN.md`.
+(`ASUS_I005_1-33.0210.0210.200-kernel-src.tar.gz`).
 
 | Artifact | Source |
 |----------|--------|
@@ -113,7 +114,7 @@ In a Lineage checkout, this repo is pulled as `kernel/asus/sm8350` via the anaki
 <project name="mantarthedarkone/Asus-ROG-Phone-5s-Kernel"
          path="kernel/asus/sm8350"
          remote="github"
-         revision="lineage-24.0" />
+         revision="lineage-23.2" />
 ```
 
 For local iteration without pushing, symlink this tree into the Lineage checkout (see `overlay-anakin.sh` in the parent project).
