@@ -722,6 +722,7 @@ static void pwrscale_of_get_ca_target_pwrlevel(struct kgsl_device *device,
 	u32 pwrlevel = 1;
 
 	of_property_read_u32(node, "qcom,ca-target-pwrlevel", &pwrlevel);
+	pwrlevel += device->pwrctrl.maxpower_extra;
 
 	if (pwrlevel >= device->pwrctrl.num_pwrlevels)
 		pwrlevel = 1;
@@ -761,7 +762,7 @@ static void pwrscale_of_ca_aware(struct kgsl_device *device)
 		if (of_property_read_u32(child, "qcom,speed-bin", &bin))
 			continue;
 
-		if (bin == kgsl_pwrlevel_speed_bin(device)) {
+		if (bin == device->speed_bin) {
 			pwrscale_of_get_ca_target_pwrlevel(device, child);
 			of_node_put(child);
 			break;

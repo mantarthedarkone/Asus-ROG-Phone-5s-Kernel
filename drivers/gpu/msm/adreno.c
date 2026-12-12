@@ -694,6 +694,47 @@ static void adreno_build_opp_table(struct device *dev, struct kgsl_pwrctrl *pwr)
 		dev_pm_opp_add(dev, pwr->pwrlevels[i].gpu_freq, 0);
 }
 
+/*
+ * IAmTheDarkOne-MaxPower: insert CONFIG_ADRENO_MAXPOWER_STEPS levels above
+ * the DT's top level (index 0 is the fastest), CONFIG_ADRENO_MAXPOWER_STEP_MHZ
+ * apart. Bus votes and ACD come from the stock top level. The GMU perf table
+ * holds num_pwrlevels + 1 entries (MAX_GX_LEVELS = 16), so at most 15 levels.
+ */
+static void adreno_maxpower_add_levels(struct kgsl_device *device,
+		struct kgsl_pwrctrl *pwr)
+{
+#ifdef CONFIG_ADRENO_MAXPOWER_OC
+	unsigned int n = CONFIG_ADRENO_MAXPOWER_STEPS, i;
+	struct kgsl_pwrlevel top;
+
+	if (!pwr->num_pwrlevels)
+		return;
+	n = min_t(unsigned int, n, KGSL_MAX_PWRLEVELS - 1 - pwr->num_pwrlevels);
+	if (!n)
+		return;
+
+	top = pwr->pwrlevels[0];
+	memmove(&pwr->pwrlevels[n], &pwr->pwrlevels[0],
+		pwr->num_pwrlevels * sizeof(pwr->pwrlevels[0]));
+	for (i = 0; i < n; i++) {
+		struct kgsl_pwrlevel *l = &pwr->pwrlevels[i];
+
+		*l = top;
+		l->gpu_freq = top.gpu_freq +
+			(n - i) * CONFIG_ADRENO_MAXPOWER_STEP_MHZ * 1000000U;
+		l->voltage_level = CONFIG_ADRENO_MAXPOWER_CORNER;
+	}
+	pwr->num_pwrlevels += n;
+	pwr->maxpower_extra = n;
+	dev_info(device->dev,
+		"MaxPower: %u levels %u-%u MHz at RPMh corner %u, boot cap %u MHz\n",
+		n, pwr->pwrlevels[n - 1].gpu_freq / 1000000,
+		pwr->pwrlevels[0].gpu_freq / 1000000,
+		CONFIG_ADRENO_MAXPOWER_CORNER,
+		pwr->pwrlevels[n - 1].gpu_freq / 1000000);
+#endif
+}
+
 static int adreno_of_parse_pwrlevels(struct adreno_device *adreno_dev,
 		struct device_node *node)
 {
@@ -727,21 +768,6 @@ static int adreno_of_parse_pwrlevels(struct adreno_device *adreno_dev,
 			continue;
 
 		ret = of_property_read_u32(child, "qcom,level", &voltage);
-#ifdef CONFIG_ADRENO_MAXPOWER_OC
-		/*
-		 * The 900 MHz level in the bin-1 table carries no voltage
-		 * corner; vote CONFIG_ADRENO_MAXPOWER_CORNER (see Kconfig).
-		 */
-		if (ret && freq == 900000000) {
-			/* Test C: run the extra level at CONFIG_ADRENO_MAXPOWER_MHZ */
-			freq = CONFIG_ADRENO_MAXPOWER_MHZ * 1000000U;
-			voltage = CONFIG_ADRENO_MAXPOWER_CORNER;
-			ret = 0;
-			dev_info(device->dev,
-				"MaxPower: %u MHz GPU level at RPMh corner %u\n",
-				freq / 1000000, voltage);
-		}
-#endif
 		if (ret) {
 			dev_err(device->dev, "%pOF: Unable to read qcom,level\n",
 				child);
@@ -784,6 +810,7 @@ static int adreno_of_parse_pwrlevels(struct adreno_device *adreno_dev,
 			"qcom,bus-max", &level->bus_max);
 	}
 
+	adreno_maxpower_add_levels(device, pwr);
 	adreno_build_opp_table(&device->pdev->dev, pwr);
 	return 0;
 out:
@@ -797,6 +824,7 @@ static void adreno_of_get_initial_pwrlevel(struct kgsl_pwrctrl *pwr,
 	int init_level = 1;
 
 	of_property_read_u32(node, "qcom,initial-pwrlevel", &init_level);
+	init_level += pwr->maxpower_extra;
 
 	if (init_level < 0 || init_level >= pwr->num_pwrlevels)
 		init_level = 1;
@@ -865,7 +893,7 @@ static int adreno_of_get_pwrlevels(struct adreno_device *adreno_dev,
 		if (of_property_read_u32(child, "qcom,speed-bin", &bin))
 			continue;
 
-		if (bin == kgsl_pwrlevel_speed_bin(device)) {
+		if (bin == device->speed_bin) {
 			int ret;
 
 			ret = adreno_of_parse_pwrlevels(adreno_dev, child);

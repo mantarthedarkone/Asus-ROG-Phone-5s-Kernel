@@ -1511,6 +1511,11 @@ int kgsl_pwrctrl_init(struct kgsl_device *device)
 	pwr->thermal_pwrlevel = 0;
 	pwr->sysfs_thermal_pwrlevel = 0;
 	pwr->cooling_thermal_pwrlevel = 0;
+	/* MaxPower: boot capped at the first overclock level. */
+	if (pwr->maxpower_extra) {
+		pwr->sysfs_thermal_pwrlevel = pwr->maxpower_extra - 1;
+		pwr->thermal_pwrlevel = pwr->sysfs_thermal_pwrlevel;
+	}
 	pwr->thermal_pwrlevel_floor = pwr->min_pwrlevel;
 
 	pwr->wakeup_maxpwrlevel = 0;

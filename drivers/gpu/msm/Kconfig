@@ -12,32 +12,36 @@ config QCOM_KGSL
 	  and scheduling for the Adreno GPUs.
 
 config ADRENO_MAXPOWER_OC
-	bool "IAmTheDarkOne-MaxPower: Adreno 660 900 MHz level (overclock)"
+	bool "IAmTheDarkOne-MaxPower: extra Adreno GPU levels (overclock)"
 	depends on QCOM_KGSL
 	default n
 	help
-	  On parts whose table tops out at 840 MHz (speed bins 0, 5, 7), use
-	  Qualcomm's speed-bin 1 power-level table, which adds a 900 MHz level, and run that level
-	  at RPMh corner TURBO_L2. This is an overclock: it raises heat and
-	  power draw and may be unstable on some chips. Thermal throttling
-	  is unchanged. Say N unless you are testing.
+	  Add ADRENO_MAXPOWER_STEPS power levels above the device tree's top
+	  GPU level, ADRENO_MAXPOWER_STEP_MHZ apart, and boot capped at the
+	  first of them. Raise the cap at runtime by writing a listed
+	  frequency to /sys/class/kgsl/kgsl-3d0/max_gpuclk. This is an
+	  overclock: more heat and power draw, and some steps may be unstable
+	  (or refused by the GMU firmware, which freezes the SoC at GPU start).
+	  Thermal throttling is unchanged. Say N unless you are testing.
+
+config ADRENO_MAXPOWER_STEPS
+	int "Number of overclock levels"
+	depends on ADRENO_MAXPOWER_OC
+	range 1 5
+	default 5
+
+config ADRENO_MAXPOWER_STEP_MHZ
+	int "MHz between overclock levels"
+	depends on ADRENO_MAXPOWER_OC
+	default 10
 
 config ADRENO_MAXPOWER_CORNER
-	int "RPMh corner for the MaxPower level"
+	int "RPMh gfx corner voted for the overclock levels"
 	depends on ADRENO_MAXPOWER_OC
 	default 416
 	help
-	  RPMh gfx corner voted for the overclock level. 416 (TURBO_L1) is
-	  what stock uses for 840 MHz; 432 (TURBO_L2) is the highest gfx.lvl
-	  corner but froze the SoC at GPU start on a test unit.
-
-config ADRENO_MAXPOWER_MHZ
-	int "Frequency (MHz) of the MaxPower level"
-	depends on ADRENO_MAXPOWER_OC
-	default 850
-	help
-	  Frequency used for the extra level that takes the place of the
-	  bin-1 900 MHz entry.
+	  416 (TURBO_L1) is the corner stock uses for 840 MHz. 432 (TURBO_L2)
+	  is the highest gfx.lvl corner in the lahaina command DB.
 
 config DEVFREQ_GOV_QCOM_ADRENO_TZ
 	tristate "Qualcomm Technologies, Inc. GPU frequency governor"
