@@ -22,6 +22,15 @@ config ADRENO_MAXPOWER_OC
 	  power draw and may be unstable on some chips. Thermal throttling
 	  is unchanged. Say N unless you are testing.
 
+config ADRENO_MAXPOWER_CORNER
+	int "RPMh corner for the MaxPower level"
+	depends on ADRENO_MAXPOWER_OC
+	default 416
+	help
+	  RPMh gfx corner voted for the overclock level. 416 (TURBO_L1) is
+	  what stock uses for 840 MHz; 432 (TURBO_L2) is the highest gfx.lvl
+	  corner but froze the SoC at GPU start on a test unit.
+
 config DEVFREQ_GOV_QCOM_ADRENO_TZ
 	tristate "Qualcomm Technologies, Inc. GPU frequency governor"
 	depends on PM_DEVFREQ && QCOM_KGSL

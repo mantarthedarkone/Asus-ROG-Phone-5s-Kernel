@@ -730,12 +730,10 @@ static int adreno_of_parse_pwrlevels(struct adreno_device *adreno_dev,
 #ifdef CONFIG_ADRENO_MAXPOWER_OC
 		/*
 		 * The 900 MHz level in the bin-1 table carries no voltage
-		 * corner. Use RPMh TURBO_L2 (432), one corner above the
-		 * 840 MHz level (TURBO_L1, 416) and the highest gfx.lvl
-		 * corner in this SoC's command DB.
+		 * corner; vote CONFIG_ADRENO_MAXPOWER_CORNER (see Kconfig).
 		 */
 		if (ret && freq == 900000000) {
-			voltage = 432;
+			voltage = CONFIG_ADRENO_MAXPOWER_CORNER;
 			ret = 0;
 			dev_info(device->dev,
 				"MaxPower: 900 MHz GPU level at RPMh corner %u\n",
