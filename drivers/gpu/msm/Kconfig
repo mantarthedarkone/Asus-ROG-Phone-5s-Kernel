@@ -31,6 +31,14 @@ config ADRENO_MAXPOWER_CORNER
 	  what stock uses for 840 MHz; 432 (TURBO_L2) is the highest gfx.lvl
 	  corner but froze the SoC at GPU start on a test unit.
 
+config ADRENO_MAXPOWER_MHZ
+	int "Frequency (MHz) of the MaxPower level"
+	depends on ADRENO_MAXPOWER_OC
+	default 850
+	help
+	  Frequency used for the extra level that takes the place of the
+	  bin-1 900 MHz entry.
+
 config DEVFREQ_GOV_QCOM_ADRENO_TZ
 	tristate "Qualcomm Technologies, Inc. GPU frequency governor"
 	depends on PM_DEVFREQ && QCOM_KGSL

@@ -733,11 +733,13 @@ static int adreno_of_parse_pwrlevels(struct adreno_device *adreno_dev,
 		 * corner; vote CONFIG_ADRENO_MAXPOWER_CORNER (see Kconfig).
 		 */
 		if (ret && freq == 900000000) {
+			/* Test C: run the extra level at CONFIG_ADRENO_MAXPOWER_MHZ */
+			freq = CONFIG_ADRENO_MAXPOWER_MHZ * 1000000U;
 			voltage = CONFIG_ADRENO_MAXPOWER_CORNER;
 			ret = 0;
 			dev_info(device->dev,
-				"MaxPower: 900 MHz GPU level at RPMh corner %u\n",
-				voltage);
+				"MaxPower: %u MHz GPU level at RPMh corner %u\n",
+				freq / 1000000, voltage);
 		}
 #endif
 		if (ret) {
