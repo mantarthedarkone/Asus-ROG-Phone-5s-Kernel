@@ -16,8 +16,8 @@ config ADRENO_MAXPOWER_OC
 	depends on QCOM_KGSL
 	default n
 	help
-	  On speed-bin 0 parts (840 MHz maximum), use Qualcomm's speed-bin 1
-	  power-level table, which adds a 900 MHz level, and run that level
+	  On parts whose table tops out at 840 MHz (speed bins 0, 5, 7), use
+	  Qualcomm's speed-bin 1 power-level table, which adds a 900 MHz level, and run that level
 	  at RPMh corner TURBO_L2. This is an overclock: it raises heat and
 	  power draw and may be unstable on some chips. Thermal throttling
 	  is unchanged. Say N unless you are testing.
