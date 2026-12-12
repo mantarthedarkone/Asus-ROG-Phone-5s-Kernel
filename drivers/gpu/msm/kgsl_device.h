@@ -1023,4 +1023,20 @@ static inline void kgsl_trace_gpu_mem_total(struct kgsl_device *device,
 						s64 delta) {}
 #endif
 
+
+/*
+ * Speed bin used to pick the GPU power-level table from the device tree.
+ * IAmTheDarkOne-MaxPower: bin-0 parts use Qualcomm's bin-1 table, which adds
+ * a 900 MHz level above the 840 MHz maximum. device->speed_bin itself (the
+ * fused value reported to userspace) is not changed.
+ */
+static inline u32 kgsl_pwrlevel_speed_bin(struct kgsl_device *device)
+{
+#ifdef CONFIG_ADRENO_MAXPOWER_OC
+	if (device->speed_bin == 0)
+		return 1;
+#endif
+	return device->speed_bin;
+}
+
 #endif  /* __KGSL_DEVICE_H */

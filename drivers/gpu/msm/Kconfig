@@ -11,6 +11,17 @@ config QCOM_KGSL
 	  on QTI targets. This includes power management, memory management,
 	  and scheduling for the Adreno GPUs.
 
+config ADRENO_MAXPOWER_OC
+	bool "IAmTheDarkOne-MaxPower: Adreno 660 900 MHz level (overclock)"
+	depends on QCOM_KGSL
+	default n
+	help
+	  On speed-bin 0 parts (840 MHz maximum), use Qualcomm's speed-bin 1
+	  power-level table, which adds a 900 MHz level, and run that level
+	  at RPMh corner TURBO_L2. This is an overclock: it raises heat and
+	  power draw and may be unstable on some chips. Thermal throttling
+	  is unchanged. Say N unless you are testing.
+
 config DEVFREQ_GOV_QCOM_ADRENO_TZ
 	tristate "Qualcomm Technologies, Inc. GPU frequency governor"
 	depends on PM_DEVFREQ && QCOM_KGSL

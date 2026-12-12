@@ -727,6 +727,21 @@ static int adreno_of_parse_pwrlevels(struct adreno_device *adreno_dev,
 			continue;
 
 		ret = of_property_read_u32(child, "qcom,level", &voltage);
+#ifdef CONFIG_ADRENO_MAXPOWER_OC
+		/*
+		 * The 900 MHz level in the bin-1 table carries no voltage
+		 * corner. Use RPMh TURBO_L2 (432), one corner above the
+		 * 840 MHz level (TURBO_L1, 416) and the highest gfx.lvl
+		 * corner in this SoC's command DB.
+		 */
+		if (ret && freq == 900000000) {
+			voltage = 432;
+			ret = 0;
+			dev_info(device->dev,
+				"MaxPower: 900 MHz GPU level at RPMh corner %u\n",
+				voltage);
+		}
+#endif
 		if (ret) {
 			dev_err(device->dev, "%pOF: Unable to read qcom,level\n",
 				child);
@@ -850,7 +865,7 @@ static int adreno_of_get_pwrlevels(struct adreno_device *adreno_dev,
 		if (of_property_read_u32(child, "qcom,speed-bin", &bin))
 			continue;
 
-		if (bin == device->speed_bin) {
+		if (bin == kgsl_pwrlevel_speed_bin(device)) {
 			int ret;
 
 			ret = adreno_of_parse_pwrlevels(adreno_dev, child);

@@ -761,7 +761,7 @@ static void pwrscale_of_ca_aware(struct kgsl_device *device)
 		if (of_property_read_u32(child, "qcom,speed-bin", &bin))
 			continue;
 
-		if (bin == device->speed_bin) {
+		if (bin == kgsl_pwrlevel_speed_bin(device)) {
 			pwrscale_of_get_ca_target_pwrlevel(device, child);
 			of_node_put(child);
 			break;
