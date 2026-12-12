@@ -700,18 +700,24 @@ static void adreno_build_opp_table(struct device *dev, struct kgsl_pwrctrl *pwr)
  * apart. Bus votes and ACD come from the stock top level. The GMU perf table
  * holds num_pwrlevels + 1 entries (MAX_GX_LEVELS = 16), so at most 15 levels.
  */
+#define ADRENO_MAXPOWER_MAX_LEVELS 11
+
 static void adreno_maxpower_add_levels(struct kgsl_device *device,
 		struct kgsl_pwrctrl *pwr)
 {
 #ifdef CONFIG_ADRENO_MAXPOWER_OC
-	unsigned int n = CONFIG_ADRENO_MAXPOWER_STEPS, i;
+	unsigned int n = CONFIG_ADRENO_MAXPOWER_STEPS, i, keep;
 	struct kgsl_pwrlevel top;
 
-	if (!pwr->num_pwrlevels)
+	if (pwr->num_pwrlevels <= CONFIG_ADRENO_MAXPOWER_DROP_LOW)
 		return;
-	n = min_t(unsigned int, n, KGSL_MAX_PWRLEVELS - 1 - pwr->num_pwrlevels);
-	if (!n)
+	/* Drop the slowest stock levels (the end of the array). */
+	keep = pwr->num_pwrlevels - CONFIG_ADRENO_MAXPOWER_DROP_LOW;
+	/* lahaina gfx.lvl has 12 corners: at most 11 GPU levels (+ zero level). */
+	if (keep >= ADRENO_MAXPOWER_MAX_LEVELS)
 		return;
+	n = min_t(unsigned int, n, ADRENO_MAXPOWER_MAX_LEVELS - keep);
+	pwr->num_pwrlevels = keep;
 
 	top = pwr->pwrlevels[0];
 	memmove(&pwr->pwrlevels[n], &pwr->pwrlevels[0],
@@ -825,6 +831,9 @@ static void adreno_of_get_initial_pwrlevel(struct kgsl_pwrctrl *pwr,
 
 	of_property_read_u32(node, "qcom,initial-pwrlevel", &init_level);
 	init_level += pwr->maxpower_extra;
+	/* The DT's initial level may have been dropped: start at the lowest. */
+	if (pwr->maxpower_extra && init_level >= pwr->num_pwrlevels)
+		init_level = pwr->num_pwrlevels - 1;
 
 	if (init_level < 0 || init_level >= pwr->num_pwrlevels)
 		init_level = 1;

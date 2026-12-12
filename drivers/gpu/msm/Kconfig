@@ -30,6 +30,16 @@ config ADRENO_MAXPOWER_STEPS
 	range 1 5
 	default 5
 
+config ADRENO_MAXPOWER_DROP_LOW
+	int "Lowest stock GPU levels to drop"
+	depends on ADRENO_MAXPOWER_OC
+	range 0 5
+	default 2
+	help
+	  The GMU perf table can hold num gfx.lvl corners - 1 = 11 GPU levels
+	  on lahaina (stock uses 10). Dropping the slowest stock levels makes
+	  room for more overclock levels (2 dropped = 3 overclock levels).
+
 config ADRENO_MAXPOWER_STEP_MHZ
 	int "MHz between overclock levels"
 	depends on ADRENO_MAXPOWER_OC
